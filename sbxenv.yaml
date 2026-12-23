@@ -1,0 +1,10 @@
+schemaVersion: "1"
+name: sbxkits-test
+agent: claude
+
+workspace: .test-ws
+
+kits:
+  - ./kotlin
+  - ./maven
+  - ./nodejs

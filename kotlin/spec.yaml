@@ -1,0 +1,46 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+displayName: Kotlin LSP
+description: Install the Kotlin LSP for Claude
+
+capabilities:
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.cache/Jetbrains/
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - "download.jetbrains.com:443"
+          - "download-cdn.jetbrains.com:443"
+      runtime:
+        allow:
+          - "mcp.kotlinlang.org:443"
+          - "*.sonartype.com:443"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install Kotlin LSP
+          user: root
+          command: |
+            mkdir -p /opt/local/kotlin-lsp
+            apt install -y --no-install-recommends tar wget
+            wget -q https://download.jetbrains.com/language-server/kotlin-server/271.3588.0/kotlin-server-271.3588.0-aarch64.tar.gz -O kotlin-lsp.tar.gz
+            tar -xzf kotlin-lsp.tar.gz -C /opt/local/kotlin-lsp --strip-components=1
+            rm kotlin-lsp.tar.gz
+            chmod +x /opt/local/kotlin-lsp/bin/intellij-server
+            ln -s /opt/local/kotlin-lsp/bin/intellij-server /usr/bin/kotlin-lsp
+      startup:
+        - description: Install Kotlin LSP Claude plugin
+          user: agent
+          command: |
+            claude plugin marketplace update claude-plugins-official
+            claude plugin install kotlin-lsp@claude-plugins-official
+            claude plugin marketplace add Kotlin/kotlin-agent-skills
+            claude plugin install kotlin-agent-skills@Kotlin
+

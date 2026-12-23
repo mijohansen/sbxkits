@@ -1,0 +1,21 @@
+{
+  "name": "sbxkits",
+  "version": "1.0.0",
+  "description": "A collection of kits for docker sbx",
+  "homepage": "https://github.com/mijohansen/sbxkits#readme",
+  "bugs": {
+    "url": "https://github.com/mijohansen/sbxkits/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mijohansen/sbxkits.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "sbx:rebuild": "sbx env rm --force && sbx env run",
+    "sbx:run": "sbx env run"
+  }
+}
