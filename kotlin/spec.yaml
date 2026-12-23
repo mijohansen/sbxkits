@@ -4,7 +4,8 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Kotlin LSP
-description: Install the Kotlin LSP for Claude
+description: Install the Kotlin LSP (language server protocol) for Claude
+requires: [apt-get]
 
 capabilities:
   - type: com.docker.sandbox/volume@1
@@ -28,11 +29,11 @@ capabilities:
         - description: Install Kotlin LSP
           user: root
           command: |
-            mkdir -p /opt/local/kotlin-lsp
-            apt install -y --no-install-recommends tar wget
-            wget -q https://download.jetbrains.com/language-server/kotlin-server/271.3588.0/kotlin-server-271.3588.0-aarch64.tar.gz -O kotlin-lsp.tar.gz
-            tar -xzf kotlin-lsp.tar.gz -C /opt/local/kotlin-lsp --strip-components=1
-            rm kotlin-lsp.tar.gz
+            apt-get install -y --no-install-recommends tar wget kotlin
+            if [ ! -e /home/agent/.cache/Jetbrains/kotlin-lsp.tar.gz ]; then
+              wget -q https://download.jetbrains.com/language-server/kotlin-server/271.4960.0/kotlin-server-271.4960.0-aarch64.tar.gz -O /home/agent/.cache/Jetbrains/kotlin-lsp.tar.gz
+            fi
+            tar -xzf /home/agent/.cache/Jetbrains/kotlin-lsp.tar.gz -C /opt/local/kotlin-lsp --strip-components=1 
             chmod +x /opt/local/kotlin-lsp/bin/intellij-server
             ln -s /opt/local/kotlin-lsp/bin/intellij-server /usr/bin/kotlin-lsp
       startup:
@@ -43,4 +44,3 @@ capabilities:
             claude plugin install kotlin-lsp@claude-plugins-official
             claude plugin marketplace add Kotlin/kotlin-agent-skills
             claude plugin install kotlin-agent-skills@Kotlin
-

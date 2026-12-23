@@ -5,21 +5,34 @@ schemaVersion: "3"
 kind: mixin
 displayName: Node and Typescript
 description: Install nodejs and the typescript lsp and dependencies
+version: "${{ kit.args.version }}"
+requires: [apt-get]
+
+args:
+  version:
+    default: "26"
+    enum: ["22", "24", "26"]
+    description: DHI Node.js major to install only when Node is absent
+    buildArg: NODE_VERSION
+
+provides:
+  - "node@${{ kit.args.version }}"
+  - npm@11.21
+  - npx@11.21
+  - tsc@7
 
 capabilities:
   - type: com.docker.sandbox/volume@1
     config:
-      path: /home/agent/.local/share/pnpm
-
-  - type: com.docker.sandbox/volume@1
-    config:
       path: /home/agent/.npm/
+      mode: "0755"
 
   - type: com.docker.sandbox/network-policy@1
     config:
       install:
         allow:
-          - "*.nodesource.com:443"
+          - deb.debian.org
+          - dhi.io
           - "*.npmjs.org:443"
       runtime:
         allow:
@@ -31,9 +44,14 @@ capabilities:
         - description: Install node
           user: root
           command: |
-            curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
-            apt-get update && apt install -y libatomic1 nodejs
-            npm install -g typescript-language-server typescript pnpm @biomejs/biome
+            set -eu
+            command -v node >/dev/null 2>&1 || set -- "$@" "nodejs-${{ kit.args.version }}"
+            if ! command -v npm >/dev/null 2>&1 || ! command -v npx >/dev/null 2>&1; then
+              set -- "$@" npm
+            fi
+            apt-get update
+            apt-get install -y --no-install-recommends "$@"
+            npm install -g typescript-language-server typescript
 
       startup:
         - description: Install Claude plugins

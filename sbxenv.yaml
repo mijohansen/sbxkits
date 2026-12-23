@@ -5,6 +5,12 @@ agent: claude
 workspace: .test-ws
 
 kits:
-  - ./kotlin
+  - sbx/claude:latest
   - ./maven
+  - ./kotlin
+  - ./pnpm
   - ./nodejs
+  - ./java
+
+sandboxOptions:
+  pullPolicy: missing
