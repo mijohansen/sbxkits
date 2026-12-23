@@ -1,0 +1,43 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+displayName: Node and Typescript
+description: Install nodejs and the typescript lsp and dependencies
+
+capabilities:
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.local/share/pnpm
+
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.npm/
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - "*.nodesource.com:443"
+          - "*.npmjs.org:443"
+      runtime:
+        allow:
+          - "downloads.claude.ai:443"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install node
+          user: root
+          command: |
+            curl -fsSL https://deb.nodesource.com/setup_26.x | sudo -E bash -
+            apt-get update && apt install -y libatomic1 nodejs
+            npm install -g typescript-language-server typescript pnpm @biomejs/biome
+
+      startup:
+        - description: Install Claude plugins
+          user: agent
+          command: |
+            claude plugin marketplace update claude-plugins-official
+            claude plugin install typescript-lsp@claude-plugins-official
