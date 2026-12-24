@@ -1,0 +1,19 @@
+schemaVersion: "1"
+name: sbxkits-develop
+agent: claude
+
+workspace: workspace
+additionalWorkspaces:
+  - path: ../.github
+  - path: ../maven
+  - path: ../kotlin
+  - path: ../pnpm
+  - path: ../nodejs
+  - path: ../java
+
+kits:
+  - sbx/claude:latest
+  - git+https://github.com/kantega/sbx-kit-kantega.git
+
+sandboxOptions:
+  pullPolicy: missing

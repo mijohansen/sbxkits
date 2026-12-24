@@ -3,8 +3,8 @@
 
 schemaVersion: "3"
 kind: mixin
-displayName: Node and Typescript
-description: Install nodejs and the typescript lsp and dependencies
+displayName: Node.js and TypeScript
+description: Install Node.js, TypeScript and the TypeScript Language Server for Claude Code
 version: "${{ kit.args.version }}"
 requires: [apt-get]
 
@@ -12,36 +12,37 @@ args:
   version:
     default: "26"
     enum: ["22", "24", "26"]
-    description: DHI Node.js major to install only when Node is absent
+    description: Node.js major version to install (only used when Node.js is absent)
     buildArg: NODE_VERSION
 
 provides:
   - "node@${{ kit.args.version }}"
-  - npm@11.21
-  - npx@11.21
+  - npm@11
+  - npx@11
   - tsc@7
 
 capabilities:
   - type: com.docker.sandbox/volume@1
     config:
-      path: /home/agent/.npm/
+      path: /home/agent/.npm
       mode: "0755"
 
   - type: com.docker.sandbox/network-policy@1
     config:
       install:
         allow:
-          - deb.debian.org
-          - dhi.io
+          - "deb.debian.org"
+          - "dhi.io"
           - "*.npmjs.org:443"
       runtime:
         allow:
+          - "github.com:443"
           - "downloads.claude.ai:443"
 
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
-        - description: Install node
+        - description: Install Node.js and TypeScript
           user: root
           command: |
             set -eu
@@ -51,11 +52,12 @@ capabilities:
             fi
             apt-get update
             apt-get install -y --no-install-recommends "$@"
-            npm install -g typescript-language-server typescript
+            npm install -g typescript typescript-language-server
 
       startup:
-        - description: Install Claude plugins
+        - description: Install Claude Code plugins
           user: agent
           command: |
-            claude plugin marketplace update claude-plugins-official
+            set -eu
+            claude plugin marketplace update claude-plugins-official || true
             claude plugin install typescript-lsp@claude-plugins-official
