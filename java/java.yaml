@@ -1,0 +1,68 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+displayName: Java
+description: Install OpenJDK and the Eclipse JDT Language Server for Claude Code
+version: "${{ kit.args.version }}"
+requires: [apt-get]
+
+args:
+  version:
+    default: "25"
+    enum: ["21", "25"]
+    description: OpenJDK major version to install
+    buildArg: JAVA_VERSION
+
+provides:
+  - "java@${{ kit.args.version }}"
+  - "javac@${{ kit.args.version }}"
+  - jdtls
+
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - "deb.debian.org"
+          - "dhi.io"
+          - "download.eclipse.org:443"
+      runtime:
+        allow:
+          - "github.com:443"
+          - "downloads.claude.ai:443"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install OpenJDK ${{ kit.args.version }}
+          user: root
+          command: |
+            set -eu
+            apt-get update
+            apt-get install -y --no-install-recommends openjdk-${{ kit.args.version }}-jdk-headless
+        - description: Install Eclipse JDT Language Server
+          user: root
+          command: |
+            set -eu
+            apt-get install -y --no-install-recommends ca-certificates tar wget
+            # The jdtls launcher is a python3 script
+            command -v python3 >/dev/null 2>&1 || apt-get install -y --no-install-recommends python3
+            TMP="$(mktemp -d)"
+            wget -q https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz -O "$TMP/jdtls.tar.gz"
+            rm -rf /opt/local/jdtls
+            mkdir -p /opt/local/jdtls
+            # The archive has no top-level directory
+            tar -xzf "$TMP/jdtls.tar.gz" -C /opt/local/jdtls
+            rm -rf "$TMP"
+            chmod +x /opt/local/jdtls/bin/jdtls
+            ln -sf /opt/local/jdtls/bin/jdtls /usr/bin/jdtls
+
+      startup:
+        - description: Install Claude Code plugins
+          user: agent
+          command: |
+            set -eu
+            claude plugin marketplace update claude-plugins-official || true
+            claude plugin install jdtls-lsp@claude-plugins-official

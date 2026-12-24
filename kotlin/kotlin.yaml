@@ -1,0 +1,81 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+displayName: Kotlin LSP
+description: Install the Kotlin Language Server and Kotlin plugins for Claude Code
+version: "${{ kit.args.version }}"
+requires: [apt-get]
+
+args:
+  version:
+    default: "271.4960.0"
+    pattern: "[0-9]+\\.[0-9]+\\.[0-9]+"
+    description: Kotlin LSP release to install
+    buildArg: KOTLIN_LSP_VERSION
+
+provides:
+  - "kotlin-lsp@${{ kit.args.version }}"
+
+capabilities:
+  - type: com.docker.sandbox/volume@1
+    config:
+      path: /home/agent/.cache/JetBrains
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - "deb.debian.org"
+          - "dhi.io"
+          - "download.jetbrains.com:443"
+          - "download-cdn.jetbrains.com:443"
+      runtime:
+        allow:
+          - "github.com:443"
+          - "downloads.claude.ai:443"
+          - "mcp.kotlinlang.org:443"
+          - "*.sonatype.com:443"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install Kotlin LSP ${{ kit.args.version }}
+          user: root
+          command: |
+            set -eu
+            VERSION="${{ kit.args.version }}"
+            case "$(uname -m)" in
+              aarch64|arm64) SUFFIX="-aarch64" ;;
+              x86_64|amd64)  SUFFIX="" ;;
+              *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+            esac
+            FILE="kotlin-server-${VERSION}${SUFFIX}.tar.gz"
+            URL="https://download.jetbrains.com/language-server/kotlin-server/${VERSION}/${FILE}"
+            CACHE=/home/agent/.cache/JetBrains
+            DOWNLOADED="${CACHE}/${FILE}"
+            apt-get update
+            apt-get install -y --no-install-recommends ca-certificates tar wget
+            install -d -o agent -g agent /home/agent/.cache "$CACHE"
+            EXPECTED="$(wget -qO- "${URL}.sha256" | cut -d' ' -f1)"
+            if [ ! -e "$DOWNLOADED" ] || ! echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c --status; then
+              rm -f "$CACHE"/kotlin-server-*.tar.gz
+              wget -q "$URL" -O "$DOWNLOADED"
+              echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c
+            fi
+            rm -rf /opt/local/kotlin-lsp
+            mkdir -p /opt/local/kotlin-lsp
+            tar -xzf "$DOWNLOADED" -C /opt/local/kotlin-lsp --strip-components=1
+            chmod +x /opt/local/kotlin-lsp/bin/intellij-server
+            ln -sf /opt/local/kotlin-lsp/bin/intellij-server /usr/bin/kotlin-lsp
+
+      startup:
+        - description: Install Claude Code plugins
+          user: agent
+          command: |
+            set -eu
+            claude plugin marketplace update claude-plugins-official || true
+            claude plugin install kotlin-lsp@claude-plugins-official
+            claude plugin marketplace add Kotlin/kotlin-agent-skills
+            claude plugin install kotlin-agent-skills@Kotlin

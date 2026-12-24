@@ -2,15 +2,15 @@ schemaVersion: "1"
 name: sbxkits-test
 agent: claude
 
-workspace: .test-ws
+workspace: workspace
 
 kits:
   - sbx/claude:latest
-  - ./maven
-  - ./kotlin
-  - ./pnpm
-  - ./nodejs
-  - ./java
+  - ../maven
+  - ../kotlin
+  - ../pnpm
+  - ../nodejs
+  - ../java
 
 sandboxOptions:
   pullPolicy: missing

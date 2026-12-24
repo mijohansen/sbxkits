@@ -3,30 +3,31 @@
 
 schemaVersion: "3"
 kind: mixin
-displayName: Java
-description: Install Java
-version: "${{ kit.args.version }}"
+displayName: Maven
+description: Install Apache Maven
 requires: [apt-get]
-args:
-  version:
-    default: "25"
-    enum: ["21", "25"]
-    description: JAVA version to install
-    buildArg: JAVA_VERSION
+
+provides:
+  - mvn@3
 
 capabilities:
   - type: com.docker.sandbox/network-policy@1
     config:
       install:
         allow:
-          - deb.debian.org
-          - dhi.io
+          - "deb.debian.org"
+          - "dhi.io"
+      runtime:
+        allow:
+          - "repo.maven.apache.org:443"
+          - "repo1.maven.org:443"
 
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
-        - description: Install Java
+        - description: Install Maven
           user: root
           command: |
+            set -eu
             apt-get update
-            apt-get install -y --no-install-recommends openjdk-${{ kit.args.version }}-jdk-headless
+            apt-get install -y --no-install-recommends maven

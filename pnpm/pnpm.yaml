@@ -3,15 +3,16 @@
 
 schemaVersion: "3"
 kind: mixin
-displayName: PNPM
-description: Install PNPM package manager
+displayName: pnpm
+description: Install the pnpm package manager
 version: "${{ kit.args.version }}"
 requires: [npm]
+
 args:
   version:
     default: "12"
-    enum: ["11", "12", "13"]
-    description: PNPM version to install
+    enum: ["11", "12"]
+    description: pnpm major version to install
     buildArg: PNPM_VERSION
 
 provides:
@@ -32,8 +33,9 @@ capabilities:
   - type: com.docker.sandbox/lifecycle@1
     config:
       install:
-        - description: Install PNPM with npm
+        - description: Install pnpm ${{ kit.args.version }}
           user: root
           command: |
+            set -eu
             npm config set allow-scripts=pnpm
             npm install -g pnpm@${{ kit.args.version }}
