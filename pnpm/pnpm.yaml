@@ -20,7 +20,7 @@ provides:
   - "pnx@${{ kit.args.version }}"
 
 capabilities:
-  - type: com.docker.sandbox/volume@1
+  - type: com.docker.sandbox/host-mount@1
     config:
       path: /home/agent/.local/share/pnpm
 

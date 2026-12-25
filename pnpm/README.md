@@ -8,9 +8,9 @@ Mixin kit that installs the [pnpm](https://pnpm.io) package manager globally wit
 
 ## Args
 
-| Arg       | Default | Allowed      | Description             |
-|-----------|---------|--------------|-------------------------|
-| `version` | `12`    | `11`, `12`   | pnpm major version to install |
+| Arg       | Default | Allowed    | Description                   |
+| --------- | ------- | ---------- | ----------------------------- |
+| `version` | `12`    | `11`, `12` | pnpm major version to install |
 
 ## Provides
 
@@ -26,9 +26,9 @@ Mixin kit that installs the [pnpm](https://pnpm.io) package manager globally wit
 
 ## Network
 
-| Phase   | Allowed hosts  |
-|---------|----------------|
-| install | `*.npmjs.org`  |
+| Phase   | Allowed hosts |
+| ------- | ------------- |
+| install | `*.npmjs.org` |
 
 ## Notes
 

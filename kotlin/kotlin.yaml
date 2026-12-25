@@ -19,9 +19,9 @@ provides:
   - "kotlin-lsp@${{ kit.args.version }}"
 
 capabilities:
-  - type: com.docker.sandbox/volume@1
+  - type: com.docker.sandbox/host-mount@1
     config:
-      path: /home/agent/.cache/JetBrains
+      path: /home/agent/.cache/kotlin-lsp
 
   - type: com.docker.sandbox/network-policy@1
     config:
@@ -53,7 +53,7 @@ capabilities:
             esac
             FILE="kotlin-server-${VERSION}${SUFFIX}.tar.gz"
             URL="https://download.jetbrains.com/language-server/kotlin-server/${VERSION}/${FILE}"
-            CACHE=/home/agent/.cache/JetBrains
+            CACHE=/home/agent/.cache/kotlin-lsp
             DOWNLOADED="${CACHE}/${FILE}"
             apt-get update
             apt-get install -y --no-install-recommends ca-certificates tar wget
@@ -75,6 +75,10 @@ capabilities:
           user: agent
           command: |
             set -eu
+            if ! command -v claude >/dev/null 2>&1; then
+              echo "claude is not installed; skipping Claude plugins"
+              exit 0
+            fi
             claude plugin marketplace update claude-plugins-official || true
             claude plugin install kotlin-lsp@claude-plugins-official
             claude plugin marketplace add Kotlin/kotlin-agent-skills

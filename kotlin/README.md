@@ -8,10 +8,12 @@ Mixin kit that installs the JetBrains [Kotlin Language Server](https://github.co
 - Claude plugin `kotlin-lsp@claude-plugins-official`
 - Claude marketplace `Kotlin/kotlin-agent-skills` and plugin `kotlin-agent-skills@Kotlin`
 
+The Claude plugins are installed at startup and skipped when `claude` is not installed.
+
 ## Args
 
-| Arg       | Default      | Allowed                    | Description                  |
-|-----------|--------------|----------------------------|------------------------------|
+| Arg       | Default      | Allowed                    | Description                   |
+| --------- | ------------ | -------------------------- | ----------------------------- |
 | `version` | `271.4960.0` | any `X.Y.Z` release number | Kotlin LSP release to install |
 
 Release numbers are listed on the [Kotlin LSP releases page](https://github.com/Kotlin/kotlin-lsp/releases) (tag `kotlin-lsp/v<version>`).
@@ -24,10 +26,10 @@ Release numbers are listed on the [Kotlin LSP releases page](https://github.com/
 
 The installer picks the right build for the CPU:
 
-| `uname -m`          | Archive                                |
-|---------------------|----------------------------------------|
-| `aarch64` / `arm64` | `kotlin-server-<ver>-aarch64.tar.gz`   |
-| `x86_64` / `amd64`  | `kotlin-server-<ver>.tar.gz`           |
+| `uname -m`          | Archive                              |
+| ------------------- | ------------------------------------ |
+| `aarch64` / `arm64` | `kotlin-server-<ver>-aarch64.tar.gz` |
+| `x86_64` / `amd64`  | `kotlin-server-<ver>.tar.gz`         |
 
 Any other architecture stops the install with an error.
 
@@ -37,14 +39,14 @@ Any other architecture stops the install with an error.
 
 ## Volumes
 
-- `/home/agent/.cache/JetBrains` holds the downloaded archive, so re-creating a sandbox doesn't download it again. The cached file is checked against JetBrains' published `.sha256` and fetched again if it doesn't match. The language server also keeps its own caches and indexes here.
+- `/home/agent/.cache/downloads` holds the downloaded archive, so re-creating a sandbox doesn't download it again. The cached file is checked against JetBrains' published `.sha256` and fetched again if it doesn't match. The language server also keeps its own caches and indexes here.
 
 ## Network
 
-| Phase   | Allowed hosts                                                                 |
-|---------|-------------------------------------------------------------------------------|
+| Phase   | Allowed hosts                                                                      |
+| ------- | ---------------------------------------------------------------------------------- |
 | install | `deb.debian.org`, `dhi.io`, `download.jetbrains.com`, `download-cdn.jetbrains.com` |
-| runtime | `github.com`, `downloads.claude.ai`, `mcp.kotlinlang.org`, `*.sonatype.com`   |
+| runtime | `github.com`, `downloads.claude.ai`, `mcp.kotlinlang.org`, `*.sonatype.com`        |
 
 ## Notes
 

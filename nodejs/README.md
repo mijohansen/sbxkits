@@ -7,13 +7,13 @@ Mixin kit that installs Node.js, npm, TypeScript and the TypeScript Language Ser
 - `nodejs-<version>` from Docker Hardened Images (only if `node` isn't already present)
 - `npm` (only if `npm`/`npx` aren't already present)
 - `typescript` and `typescript-language-server`, installed globally with npm
-- Claude plugin `typescript-lsp@claude-plugins-official`, installed at startup
+- Claude plugin `typescript-lsp@claude-plugins-official`, installed at startup (skipped when `claude` is not installed)
 
 ## Args
 
-| Arg       | Default | Allowed            | Description                                   |
-|-----------|---------|--------------------|-----------------------------------------------|
-| `version` | `26`    | `22`, `24`, `26`   | Node.js major version to install (only used when Node.js is absent) |
+| Arg       | Default | Allowed          | Description                                                         |
+| --------- | ------- | ---------------- | ------------------------------------------------------------------- |
+| `version` | `26`    | `22`, `24`, `26` | Node.js major version to install (only used when Node.js is absent) |
 
 ## Provides
 
@@ -29,10 +29,10 @@ Mixin kit that installs Node.js, npm, TypeScript and the TypeScript Language Ser
 
 ## Network
 
-| Phase   | Allowed hosts                               |
-|---------|---------------------------------------------|
-| install | `deb.debian.org`, `dhi.io`, `*.npmjs.org`   |
-| runtime | `github.com`, `downloads.claude.ai`         |
+| Phase   | Allowed hosts                             |
+| ------- | ----------------------------------------- |
+| install | `deb.debian.org`, `dhi.io`, `*.npmjs.org` |
+| runtime | `github.com`, `downloads.claude.ai`       |
 
 ## Notes
 

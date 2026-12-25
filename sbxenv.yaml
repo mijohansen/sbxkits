@@ -2,14 +2,15 @@ schemaVersion: "1"
 name: sbxkits-develop
 agent: claude
 
-workspace: workspace
+workspace: .test
 additionalWorkspaces:
-  - path: ../.github
-  - path: ../maven
-  - path: ../kotlin
-  - path: ../pnpm
-  - path: ../nodejs
-  - path: ../java
+  - path: .git
+  - path: .github
+  - path: maven
+  - path: kotlin
+  - path: pnpm
+  - path: nodejs
+  - path: java
 
 kits:
   - sbx/claude:latest
