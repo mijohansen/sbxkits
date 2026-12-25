@@ -6,11 +6,11 @@ workspace: workspace
 
 kits:
   - sbx/claude:latest
-  - ../maven
-  - ../kotlin
-  - ../pnpm
-  - ../nodejs
   - ../java
+  - ../kotlin
+  - ../maven
+  - ../nodejs
+  - ../pnpm
 
 sandboxOptions:
   pullPolicy: missing

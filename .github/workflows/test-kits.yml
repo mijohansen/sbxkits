@@ -1,0 +1,52 @@
+name: Test sbx kits
+
+on:
+  pull_request:
+
+permissions: {}
+
+concurrency:
+  group: test-kits-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: Install sbx
+        run: |
+          brew trust docker/tap
+          brew install docker/tap/sbx
+          sbx version || sbx --version
+
+      - name: Sign in to Docker
+        env:
+          DOCKER_USERNAME: ${{ vars.DOCKER_USERNAME }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+        run: |
+          if [ -z "$DOCKER_USERNAME" ] || [ -z "$DOCKER_PAT" ]; then
+            echo "::error::DOCKER_USERNAME (variable) and DOCKER_PAT (secret) must be set; they are not available to pull requests from forks."
+            exit 1
+          fi
+          printf '%s' "$DOCKER_PAT" | sbx login --username "$DOCKER_USERNAME" --password-stdin
+          sbx policy init balanced
+
+      - name: Test kits
+        run: node --test
+
+      - name: Diagnose sbx
+        if: failure()
+        run: sbx diagnose || true
+
+      - name: Sign out of Docker
+        if: always()
+        run: sbx logout --yes || true
