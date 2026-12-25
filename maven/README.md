@@ -17,10 +17,10 @@ Mixin kit that installs Apache Maven from Debian.
 
 ## Network
 
-| Phase   | Allowed hosts                                  |
-|---------|------------------------------------------------|
-| install | `deb.debian.org`, `dhi.io`                     |
-| runtime | `repo.maven.apache.org`, `repo1.maven.org`     |
+| Phase   | Allowed hosts                              |
+| ------- | ------------------------------------------ |
+| install | `deb.debian.org`, `dhi.io`                 |
+| runtime | `repo.maven.apache.org`, `repo1.maven.org` |
 
 ## Notes
 

@@ -21,6 +21,10 @@ provides:
   - jdtls
 
 capabilities:
+  - type: com.docker.sandbox/host-mount@1
+    config:
+      path: /home/agent/.cache/jdtls
+
   - type: com.docker.sandbox/network-policy@1
     config:
       install:
@@ -49,13 +53,27 @@ capabilities:
             apt-get install -y --no-install-recommends ca-certificates tar wget
             # The jdtls launcher is a python3 script
             command -v python3 >/dev/null 2>&1 || apt-get install -y --no-install-recommends python3
-            TMP="$(mktemp -d)"
-            wget -q https://download.eclipse.org/jdtls/snapshots/jdt-language-server-latest.tar.gz -O "$TMP/jdtls.tar.gz"
+            BASE="https://download.eclipse.org/jdtls/snapshots"
+            # latest.txt names the current timestamped snapshot, e.g. jdt-language-server-1.x.y-<timestamp>.tar.gz
+            FILE="$(wget -qO- "${BASE}/latest.txt" | tr -d '[:space:]')"
+            case "$FILE" in
+              jdt-language-server-*.tar.gz) ;;
+              *) echo "Unexpected snapshot name in latest.txt: ${FILE}" >&2; exit 1 ;;
+            esac
+            URL="${BASE}/${FILE}"
+            CACHE=/home/agent/.cache/jdtls
+            DOWNLOADED="${CACHE}/${FILE}"
+            install -d -o agent -g agent /home/agent/.cache "$CACHE"
+            EXPECTED="$(wget -qO- "${URL}.sha256" | cut -d' ' -f1)"
+            if [ ! -e "$DOWNLOADED" ] || ! echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c --status; then
+              rm -f "$CACHE"/jdt-language-server-*.tar.gz
+              wget -q "$URL" -O "$DOWNLOADED"
+              echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c
+            fi
             rm -rf /opt/local/jdtls
             mkdir -p /opt/local/jdtls
             # The archive has no top-level directory
-            tar -xzf "$TMP/jdtls.tar.gz" -C /opt/local/jdtls
-            rm -rf "$TMP"
+            tar -xzf "$DOWNLOADED" -C /opt/local/jdtls
             chmod +x /opt/local/jdtls/bin/jdtls
             ln -sf /opt/local/jdtls/bin/jdtls /usr/bin/jdtls
 
@@ -64,5 +82,9 @@ capabilities:
           user: agent
           command: |
             set -eu
+            if ! command -v claude >/dev/null 2>&1; then
+              echo "claude is not installed; skipping Claude plugins"
+              exit 0
+            fi
             claude plugin marketplace update claude-plugins-official || true
             claude plugin install jdtls-lsp@claude-plugins-official

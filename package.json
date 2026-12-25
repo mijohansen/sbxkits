@@ -16,9 +16,11 @@
 	"main": "index.js",
 	"scripts": {
 		"biome:format": "biome check --write --unsafe",
-		"sbx:shell": "sbx env exec -it -- bash",
-		"sbx:rebuild": "sbx env rm --force .test && sbx env run --force .test",
-		"sbx:run": "sbx env run .test"
+		"sbx:prune:volumes": "sbx volume rm $(sbx volume ls -q)",
+		"sbx:shell": "sbx env exec  -it .test -- bash",
+		"test": "node --test",
+		"sbx:test:rebuild": "sbx env rm --force .test && sbx env run --force .test",
+		"sbx:test:run": "sbx env run .test"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "latest"
