@@ -4,7 +4,7 @@ Mixin kit that installs [Bun](https://bun.sh), the JavaScript and TypeScript run
 
 ## What it installs
 
-- `bun` (latest patch of the requested minor version) from Docker Hardened Images, which also provides `bunx`
+- `bun@<version>` (latest patch of the requested minor version), installed globally with npm. It also provides `bunx`
 
 ## Args
 
@@ -18,7 +18,7 @@ Mixin kit that installs [Bun](https://bun.sh), the JavaScript and TypeScript run
 
 ## Requirements
 
-- `apt-get` (Debian-based workload)
+- `npm`. Combine this kit with the [nodejs](../nodejs) kit.
 
 ## Volumes
 
@@ -26,11 +26,11 @@ Mixin kit that installs [Bun](https://bun.sh), the JavaScript and TypeScript run
 
 ## Network
 
-| Phase   | Allowed hosts              |
-| ------- | -------------------------- |
-| install | `deb.debian.org`, `dhi.io` |
+| Phase   | Allowed hosts |
+| ------- | ------------- |
+| install | `*.npmjs.org` |
 
 ## Notes
 
-- Bun doesn't need Node.js. For the TypeScript Language Server and the Claude Code TypeScript LSP plugin, combine this kit with the [nodejs](../nodejs) kit.
+- The npm package's postinstall script is allowed for this install only (`--allow-scripts=bun`), so it links the native Bun binary instead of a Node.js shim without changing npm's global `allow-scripts` setting.
 - The agent has no runtime access to the npm registry. To let it run `bun install`, add `registry.npmjs.org` (or `*.npmjs.org`) to the runtime allow list.
