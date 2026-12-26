@@ -6,7 +6,6 @@ kind: mixin
 displayName: Node.js and TypeScript
 description: Install Node.js, TypeScript and the TypeScript Language Server for Claude Code
 version: "${{ kit.args.version }}"
-requires: [apt-get]
 
 args:
   version:

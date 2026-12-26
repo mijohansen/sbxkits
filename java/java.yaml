@@ -6,7 +6,6 @@ kind: mixin
 displayName: Java
 description: Install OpenJDK and the Eclipse JDT Language Server for Claude Code
 version: "${{ kit.args.version }}"
-requires: [apt-get]
 
 args:
   version:

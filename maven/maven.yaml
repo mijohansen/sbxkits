@@ -5,7 +5,6 @@ schemaVersion: "3"
 kind: mixin
 displayName: Maven
 description: Install Apache Maven
-requires: [apt-get]
 
 provides:
   - mvn@3
