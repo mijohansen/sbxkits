@@ -6,7 +6,6 @@ kind: mixin
 displayName: Kotlin LSP
 description: Install the Kotlin Language Server and Kotlin plugins for Claude Code
 version: "${{ kit.args.version }}"
-requires: [apt-get]
 
 args:
   version:
