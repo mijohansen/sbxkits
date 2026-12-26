@@ -10,6 +10,7 @@ kits:
   - ../kotlin
   - ../maven
   - ../nodejs
+  - ../bun
   - ../pnpm
 
 sandboxOptions:

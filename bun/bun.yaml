@@ -1,0 +1,43 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+displayName: Bun
+description: Install the Bun JavaScript runtime, package manager and bundler
+version: "${{ kit.args.version }}"
+requires: [npm]
+
+args:
+  version:
+    default: "1.4"
+    enum: ["1.3", "1.4"]
+    description: Bun minor version to install (latest patch release)
+    buildArg: BUN_VERSION
+
+provides:
+  - "bun@${{ kit.args.version }}"
+  - "bunx@${{ kit.args.version }}"
+
+capabilities:
+  - type: com.docker.sandbox/host-mount@1
+    config:
+      path: /home/agent/.bun/install/cache
+
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - "*.npmjs.org:443"
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Install Bun ${{ kit.args.version }}
+          user: root
+          command: |
+            set -eu
+            # The postinstall script links the native binary in place of the Node.js shim.
+            # Allowed on the command line only, so a global allow-scripts setting is left alone.
+            npm install -g --allow-scripts=bun bun@${{ kit.args.version }}
+            install -d -o agent -g agent /home/agent/.bun /home/agent/.bun/install /home/agent/.bun/install/cache
