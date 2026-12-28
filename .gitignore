@@ -1,4 +1,2 @@
 *.gz
 .idea/
-.test-ws/
-node_modules/

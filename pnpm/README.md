@@ -26,10 +26,8 @@ Mixin kit that installs the [pnpm](https://pnpm.io) package manager globally wit
 
 ## Network
 
-| Phase   | Allowed hosts |
-| ------- | ------------- |
-| install | `*.npmjs.org` |
+None of its own. Packages come from `registry.npmjs.org`, which the [nodejs](../nodejs) kit already allows during install.
 
 ## Notes
 
-- The agent has no runtime access to the npm registry. To let it run `pnpm install`, add `*.npmjs.org` to the runtime allow list.
+- The agent has no runtime access to the npm registry. To let it run `pnpm install`, add `registry.npmjs.org:443` to the runtime allow list.

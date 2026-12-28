@@ -29,11 +29,11 @@ Mixin kit that installs Node.js, npm, TypeScript and the TypeScript Language Ser
 
 ## Network
 
-| Phase   | Allowed hosts                             |
-| ------- | ----------------------------------------- |
-| install | `deb.debian.org`, `dhi.io`, `*.npmjs.org` |
-| runtime | `github.com`, `downloads.claude.ai`       |
+| Phase   | Allowed hosts                                    |
+| ------- | ------------------------------------------------ |
+| install | `deb.debian.org`, `dhi.io`, `registry.npmjs.org` |
+| runtime | `github.com`, `downloads.claude.ai`              |
 
 ## Notes
 
-- The agent has no runtime access to the npm registry. To let it run `npm install`, add `*.npmjs.org` to the runtime allow list.
+- The agent has no runtime access to the npm registry. To let it run `npm install`, add `registry.npmjs.org:443` to the runtime allow list.

@@ -71,7 +71,6 @@ capabilities:
             fi
             rm -rf /opt/local/jdtls
             mkdir -p /opt/local/jdtls
-            # The archive has no top-level directory
             tar -xzf "$DOWNLOADED" -C /opt/local/jdtls
             chmod +x /opt/local/jdtls/bin/jdtls
             ln -sf /opt/local/jdtls/bin/jdtls /usr/bin/jdtls

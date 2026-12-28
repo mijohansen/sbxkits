@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeKitVersions } from "../.test/helpers.mjs";
+import { describeKitVersions } from "../.development/helpers.mjs";
 
 describeKitVersions(import.meta.dirname, { withKits: ["java"] }, (sandbox) => {
 	test("mvn reports Maven 3", () => {
