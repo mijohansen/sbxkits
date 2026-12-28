@@ -4,15 +4,20 @@
 // outside: each test file creates a sandbox containing its kit (plus any kits it
 // depends on), runs every check through `sbx exec`, and removes the sandbox again.
 //
-//   import { useKitSandbox } from "../.test/helpers.mjs";
-//   const sandbox = useKitSandbox(import.meta.dirname);
-//   const sandbox = useKitSandbox(import.meta.dirname, { withKits: ["java"] });
-//   test("node runs", () => sandbox.runOk("node", ["--version"]));
+// Each kit is tested once per version it accepts (see kitVersions), each
+// version in its own sandbox and its own suite:
+//
+//   import { describeKitVersions } from "../.test/helpers.mjs";
+//   describeKitVersions(import.meta.dirname, (sandbox, version) => {
+//     test("node runs", () => sandbox.runOk("node", ["--version"]));
+//   });
+//   describeKitVersions(import.meta.dirname, { withKits: ["nodejs"] }, (sandbox, version) => { … });
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { basename, dirname, resolve } from "node:path";
-import { after, before } from "node:test";
+import { readFileSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+import { after, before, describe } from "node:test";
 
 // `sbx exec` exit status when the command could not be run at all
 // (for example the sandbox does not exist).
@@ -20,6 +25,7 @@ const SBX_EXEC_FAILED = 125;
 
 /** Run a command on the host and return its exit status and combined output. */
 function hostRun(cmd, args, options = {}) {
+	// console.log(cmd, ...args);
 	const r = spawnSync(cmd, args, {
 		encoding: "utf8",
 		maxBuffer: 64 * 1024 * 1024,
@@ -29,23 +35,63 @@ function hostRun(cmd, args, options = {}) {
 	return { status: r.status, output: (r.stdout + r.stderr).trim() };
 }
 
-/** Sandbox name used for a kit's tests. */
-export function kitSandboxName(kitDir) {
-	return `sbxkit-test-${basename(resolve(kitDir))}`;
+/** Sandbox name used for a kit's tests, one per tested version. */
+export function kitSandboxName(kitDir, version) {
+	const name = `sbxkit-test-${basename(resolve(kitDir))}`;
+	return version === undefined
+		? name
+		: `${name}-${version.replace(/[^A-Za-z0-9]+/g, "-")}`;
+}
+
+/** Strip matching surrounding quotes from a YAML scalar. */
+function unquote(value) {
+	return value.trim().replace(/^(["'])(.*)\1$/, "$2");
 }
 
 /**
- * Create a shell sandbox containing the kit in `kitDir`, plus any kits it
- * depends on listed in `withKits` (sibling folder names, e.g. ["nodejs"]).
- * Equivalent to, from the repo root:
- *   sbx create shell [--kit <dep> ...] --kit <kit> --name sbxkit-test-<kit>
- * Returns the sandbox name.
+ * Versions to test a kit with, read from the `version` arg in <kit>/<kit>.yaml:
+ * every value of its `enum`, or only its `default` when it takes a pattern.
+ * Returns [undefined] when the kit has no `version` arg (the kit is tested
+ * once, without --kit-arg).
+ * Expects the layout the kits use: a top-level `args:` map indented by two
+ * spaces, and a flow-style enum (`enum: ["1", "2"]`).
  */
-export function createKitSandbox(kitDir, { withKits = [] } = {}) {
+export function kitVersions(kitDir) {
 	const dir = resolve(kitDir);
 	const kit = basename(dir);
-	const name = kitSandboxName(dir);
+	const yaml = readFileSync(join(dir, `${kit}.yaml`), "utf8");
+	const args = yaml.match(/^args:\n((?:[ \t]+.*\n|[ \t]*\n)*)/m)?.[1];
+	const version = args?.match(/^ {2}version:\n((?: {4}.*\n)*)/m)?.[1];
+	if (version === undefined) return [undefined];
+	const enumValues = version.match(/^ {4}enum:\s*\[(.*)\]/m)?.[1];
+	if (enumValues !== undefined) {
+		const values = enumValues.split(",").map(unquote).filter(Boolean);
+		assert.ok(values.length > 0, `${kit}.yaml: empty version enum`);
+		return values;
+	}
+	const fallback = version.match(/^ {4}default:\s*(.+)$/m)?.[1];
+	assert.ok(fallback, `${kit}.yaml: version arg has neither enum nor default`);
+	return [unquote(fallback)];
+}
+
+/**
+ * Create a claude sandbox containing the kit in `kitDir`, plus any kits it
+ * depends on listed in `withKits` (sibling folder names, e.g. ["nodejs"]).
+ * When `version` is given, it is passed to the kit as its `version` arg.
+ * Equivalent to, from the repo root:
+ *   sbx create claude [--kit <dep> ...] --kit <kit> \
+ *     [--kit-arg <kit>.version=<version>] --name sbxkit-test-<kit>[-<version>]
+ * Returns the sandbox name.
+ */
+export function createKitSandbox(kitDir, { withKits = [], version } = {}) {
+	const dir = resolve(kitDir);
+	const kit = basename(dir);
+	const name = kitSandboxName(dir, version);
 	const kitArgs = [...withKits, kit].flatMap((k) => ["--kit", k]);
+	if (version !== undefined) {
+		kitArgs.push("--kit-arg", `${kit}.version=${version}`);
+	}
+	kitArgs.push("--pull", `missing`);
 	const { status, output } = hostRun(
 		"sbx",
 		["create", "claude", ...kitArgs, "--name", name],
@@ -62,19 +108,43 @@ export function removeSandbox(name) {
 
 /**
  * Register before/after hooks that give the calling test file a fresh sandbox
- * with the kit in `kitDir` (plus `withKits`, see createKitSandbox). Any
- * leftover sandbox with the same name is removed before creating, and the
- * sandbox is removed after the tests.
+ * (or suite) a fresh sandbox with the kit in `kitDir` (plus `withKits` and
+ * `version`, see createKitSandbox). Any leftover sandbox with the same name
+ * is removed before creating, and the sandbox is removed after the tests.
  * Returns a Sandbox; its methods can be used once the tests start.
  */
 export function useKitSandbox(kitDir, options = {}) {
-	const sandbox = new Sandbox(kitSandboxName(kitDir));
+	const sandbox = new Sandbox(kitSandboxName(kitDir, options.version));
 	before(() => {
 		removeSandbox(sandbox.name);
 		createKitSandbox(kitDir, options);
 	});
 	after(() => removeSandbox(sandbox.name));
 	return sandbox;
+}
+
+/**
+ * Parameterized kit tests: for every version in kitVersions(kitDir), open a
+ * suite "<kit> <version>" with its own sandbox (see useKitSandbox) and call
+ * `define(sandbox, version)` inside it to register that version's tests.
+ * `options` (optional) takes `withKits`, as for createKitSandbox.
+ * The suites run one after another; set KIT_VERSIONS (comma-separated) to
+ * test only those versions of every kit that accepts them.
+ */
+export function describeKitVersions(kitDir, options, define) {
+	if (typeof options === "function") [options, define] = [{}, options];
+	const kit = basename(resolve(kitDir));
+	const only = process.env.KIT_VERSIONS?.split(",").map((v) => v.trim());
+	for (const version of kitVersions(kitDir)) {
+		const skip =
+			only !== undefined && version !== undefined && !only.includes(version);
+		describe(version === undefined ? kit : `${kit} ${version}`, {
+			skip,
+		}, () => {
+			const sandbox = useKitSandbox(kitDir, { ...options, version });
+			define(sandbox, version);
+		});
+	}
 }
 
 /** Runs commands and assertions inside a sandbox through `sbx exec`. */

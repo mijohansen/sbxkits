@@ -10,7 +10,7 @@ version: "${{ kit.args.version }}"
 args:
   version:
     default: "26"
-    enum: ["22", "24", "26"]
+    enum: ["24", "26"]
     description: Node.js major version to install (only used when Node.js is absent)
     buildArg: NODE_VERSION
 
