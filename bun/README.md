@@ -26,11 +26,9 @@ Mixin kit that installs [Bun](https://bun.sh), the JavaScript and TypeScript run
 
 ## Network
 
-| Phase   | Allowed hosts |
-| ------- | ------------- |
-| install | `*.npmjs.org` |
+None of its own. Packages come from `registry.npmjs.org`, which the [nodejs](../nodejs) kit already allows during install.
 
 ## Notes
 
 - The npm package's postinstall script is allowed for this install only (`--allow-scripts=bun`), so it links the native Bun binary instead of a Node.js shim without changing npm's global `allow-scripts` setting.
-- The agent has no runtime access to the npm registry. To let it run `bun install`, add `registry.npmjs.org` (or `*.npmjs.org`) to the runtime allow list.
+- The agent has no runtime access to the npm registry. To let it run `bun install`, add `registry.npmjs.org:443` to the runtime allow list.

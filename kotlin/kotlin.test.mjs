@@ -1,11 +1,11 @@
 // Run on the host with sbx installed: node --test
 // Creates a sandbox with only this kit, tests it through `sbx exec`, then removes it.
 // The kit takes any release matching a pattern, so only its default version is
-// tested (see kitVersions in ../.test/helpers.mjs).
+// tested (see kitVersions in ../.development/helpers.mjs).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { describeKitVersions } from "../.test/helpers.mjs";
+import { describeKitVersions } from "../.development/helpers.mjs";
 
 describeKitVersions(import.meta.dirname, (sandbox, version) => {
 	test("kotlin-lsp is linked into /usr/bin", () => {

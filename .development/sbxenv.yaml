@@ -1,5 +1,5 @@
 schemaVersion: "1"
-name: sbxkits-test
+name: sbxkits-development
 agent: claude
 
 workspace: workspace

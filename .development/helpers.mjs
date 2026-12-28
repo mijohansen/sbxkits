@@ -7,7 +7,7 @@
 // Each kit is tested once per version it accepts (see kitVersions), each
 // version in its own sandbox and its own suite:
 //
-//   import { describeKitVersions } from "../.test/helpers.mjs";
+//   import { describeKitVersions } from "../.development/helpers.mjs";
 //   describeKitVersions(import.meta.dirname, (sandbox, version) => {
 //     test("node runs", () => sandbox.runOk("node", ["--version"]));
 //   });

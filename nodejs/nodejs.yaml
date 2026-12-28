@@ -32,7 +32,7 @@ capabilities:
         allow:
           - "deb.debian.org"
           - "dhi.io"
-          - "*.npmjs.org:443"
+          - "registry.npmjs.org:443"
       runtime:
         allow:
           - "github.com:443"
