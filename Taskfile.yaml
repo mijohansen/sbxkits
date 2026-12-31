@@ -9,3 +9,4 @@ tasks:
   sbx:test:run: sbx env run .development
   sbx:test:shell: sbx env exec  -it .development -- bash
   test: node --test
+  test:javaj: node --test
