@@ -1,0 +1,36 @@
+# syntax=docker/sandbox-kit:3
+# yaml-language-server: $schema=https://raw.githubusercontent.com/docker/sandbox-kit-spec/main/schema/kit.schema.json
+
+schemaVersion: "3"
+kind: mixin
+version: 1.0.0
+displayName: Debian package cache
+description: Keep downloaded Debian packages on a host mount, so apt doesn't download them again in every sandbox
+
+# Kits that install with apt list deb-cache under `integrates`, so this kit's
+# install step runs before theirs when both are in a sandbox.
+provides:
+  - deb-cache
+
+capabilities:
+  - type: com.docker.sandbox/host-mount@1
+    config:
+      path: /var/cache/apt
+
+  - type: com.docker.sandbox/host-mount@1
+    config:
+      path: /var/lib/apt
+
+
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - description: Keep downloaded Debian packages
+          user: root
+          command: |
+            set -eu
+            rm -f /etc/apt/apt.conf.d/docker-clean
+            cat > /etc/apt/apt.conf.d/99keep-downloaded-packages <<'EOF'
+            Binary::apt::APT::Keep-Downloaded-Packages "true";
+            APT::Keep-Downloaded-Packages "true";
+            EOF

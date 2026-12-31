@@ -4,7 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Node.js and TypeScript
-description: Install Node.js, TypeScript and the TypeScript Language Server for Claude Code
+description: Install Node.js, TypeScript, the TypeScript Language Server for Claude Code and optionally pnpm, Yarn or Bun
 version: "${{ kit.args.version }}"
 
 args:
@@ -13,12 +13,45 @@ args:
     enum: ["24", "26"]
     description: Node.js major version to install (only used when Node.js is absent)
     buildArg: NODE_VERSION
+  packageManager:
+    default: "npm"
+    enum: ["npm", "pnpm", "pnpm@11", "pnpm@12", "yarn", "yarn@1", "yarn@4", "bun"]
+    description: Package manager to install alongside npm, as name (latest stable) or name@major (npm installs nothing extra)
+    buildArg: PACKAGE_MANAGER
+  # Cache locations, exported to the sandbox environment. They all live under
+  # the /home/agent/.npm mount (next to npm's own _cacache), so every package
+  # manager's cache is kept across sandbox re-creates.
+  pnpmStoreDir:
+    default: /home/agent/.npm/_pnpm/store
+    description: pnpm content-addressable store (pnpm 11 and 12)
+    env: PNPM_CONFIG_STORE_DIR
+  pnpmCacheDir:
+    default: /home/agent/.npm/_pnpm/cache
+    description: pnpm metadata cache (pnpm 11 and 12)
+    env: PNPM_CONFIG_CACHE_DIR
+  yarnCacheFolder:
+    default: /home/agent/.npm/_yarn
+    description: Yarn 1 cache
+    env: YARN_CACHE_FOLDER
+  yarnGlobalFolder:
+    default: /home/agent/.npm/_yarn-berry
+    description: Yarn 4 global folder; its global cache is the cache subfolder
+    env: YARN_GLOBAL_FOLDER
+  bunCacheDir:
+    default: /home/agent/.npm/_bun
+    description: Bun global package cache
+    env: BUN_INSTALL_CACHE_DIR
 
 provides:
   - "node@${{ kit.args.version }}"
   - npm@11
   - npx@11
   - tsc@7
+
+# Optional: with the deb-cache kit in the sandbox, it installs first, so the
+# packages this kit installs with apt are cached.
+integrates:
+  - deb-cache
 
 capabilities:
   - type: com.docker.sandbox/host-mount@1
@@ -52,6 +85,24 @@ capabilities:
             apt-get update
             apt-get install -y --no-install-recommends "$@"
             npm install -g typescript typescript-language-server
+            # Install scripts are allowed per command (--allow-scripts), so npm's
+            # global allow-scripts setting is left alone. pnpm 12 and Bun use them
+            # to link their native binaries. Yarn 2 and later are published as
+            # @yarnpkg/cli-dist; the yarn package stops at 2.x.
+            case "${{ kit.args.packageManager }}" in
+              npm)     echo "npm is already installed" ;;
+              pnpm)    npm install -g --allow-scripts=pnpm pnpm@latest ;;
+              pnpm@11) npm install -g --allow-scripts=pnpm pnpm@11 ;;
+              pnpm@12) npm install -g --allow-scripts=pnpm pnpm@12 ;;
+              yarn)    npm install -g @yarnpkg/cli-dist@latest ;;
+              yarn@1)  npm install -g yarn@1 ;;
+              yarn@4)  npm install -g @yarnpkg/cli-dist@4 ;;
+              bun)     npm install -g --allow-scripts=bun bun@1.4 ;;
+              *)
+                echo "Unsupported package manager: ${{ kit.args.packageManager }}" >&2
+                exit 1
+                ;;
+            esac
 
       startup:
         - description: Install Claude Code plugins

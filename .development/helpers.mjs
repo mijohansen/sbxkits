@@ -2,7 +2,8 @@
 //
 // Tests run on the host (where `sbx` is installed) and check the kit from the
 // outside: each test file creates a sandbox containing its kit (plus any kits it
-// depends on), runs every check through `sbx exec`, and removes the sandbox again.
+// depends on, and the deb-cache kit, see DEFAULT_KITS), runs every check
+// through `sbx exec`, and removes the sandbox again.
 //
 // Each kit is tested once per version it accepts (see kitVersions), each
 // version in its own sandbox and its own suite:
@@ -12,6 +13,11 @@
 //     test("node runs", () => sandbox.runOk("node", ["--version"]));
 //   });
 //   describeKitVersions(import.meta.dirname, { withKits: ["nodejs"] }, (sandbox, version) => { … });
+//
+// Other args are tested the same way with describeKitArg, one sandbox per value
+// (the kit's remaining args keep their defaults):
+//
+//   describeKitArg(import.meta.dirname, "packageManager", (sandbox, value) => { … });
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -25,7 +31,6 @@ const SBX_EXEC_FAILED = 125;
 
 /** Run a command on the host and return its exit status and combined output. */
 function hostRun(cmd, args, options = {}) {
-	// console.log(cmd, ...args);
 	const r = spawnSync(cmd, args, {
 		encoding: "utf8",
 		maxBuffer: 64 * 1024 * 1024,
@@ -35,9 +40,18 @@ function hostRun(cmd, args, options = {}) {
 	return { status: r.status, output: (r.stdout + r.stderr).trim() };
 }
 
-/** Sandbox name used for a kit's tests, one per tested version. */
-export function kitSandboxName(kitDir, version) {
+/**
+ * Sandbox name used for a kit's tests: one per tested version, or per tested
+ * value of another arg when `arg` is given.
+ */
+export function kitSandboxName(kitDir, version, arg) {
 	const name = `sbxkit-test-${basename(resolve(kitDir))}`;
+	if (arg !== undefined) {
+		const [argName, value] = arg;
+		return `${name}-${argName}-${value}`
+			.toLowerCase()
+			.replace(/[^a-z0-9-]+/g, "-");
+	}
 	return version === undefined
 		? name
 		: `${name}-${version.replace(/[^A-Za-z0-9]+/g, "-")}`;
@@ -49,47 +63,75 @@ function unquote(value) {
 }
 
 /**
- * Versions to test a kit with, read from the `version` arg in <kit>/<kit>.yaml:
- * every value of its `enum`, or only its `default` when it takes a pattern.
- * Returns [undefined] when the kit has no `version` arg (the kit is tested
- * once, without --kit-arg).
+ * Values to test a kit arg with, read from the `argName` arg in
+ * <kit>/<kit>.yaml: every value of its `enum`, or only its `default` when it
+ * takes a pattern. Returns undefined when the kit has no such arg.
  * Expects the layout the kits use: a top-level `args:` map indented by two
  * spaces, and a flow-style enum (`enum: ["1", "2"]`).
  */
-export function kitVersions(kitDir) {
+export function kitArgValues(kitDir, argName) {
 	const dir = resolve(kitDir);
 	const kit = basename(dir);
 	const yaml = readFileSync(join(dir, `${kit}.yaml`), "utf8");
 	const args = yaml.match(/^args:\n((?:[ \t]+.*\n|[ \t]*\n)*)/m)?.[1];
-	const version = args?.match(/^ {2}version:\n((?: {4}.*\n)*)/m)?.[1];
-	if (version === undefined) return [undefined];
-	const enumValues = version.match(/^ {4}enum:\s*\[(.*)\]/m)?.[1];
+	const arg = args?.match(
+		new RegExp(`^ {2}${argName}:\\n((?: {4}.*\\n)*)`, "m"),
+	)?.[1];
+	if (arg === undefined) return undefined;
+	const enumValues = arg.match(/^ {4}enum:\s*\[(.*)\]/m)?.[1];
 	if (enumValues !== undefined) {
 		const values = enumValues.split(",").map(unquote).filter(Boolean);
-		assert.ok(values.length > 0, `${kit}.yaml: empty version enum`);
+		assert.ok(values.length > 0, `${kit}.yaml: empty ${argName} enum`);
 		return values;
 	}
-	const fallback = version.match(/^ {4}default:\s*(.+)$/m)?.[1];
-	assert.ok(fallback, `${kit}.yaml: version arg has neither enum nor default`);
+	const fallback = arg.match(/^ {4}default:\s*(.+)$/m)?.[1];
+	assert.ok(
+		fallback,
+		`${kit}.yaml: ${argName} arg has neither enum nor default`,
+	);
 	return [unquote(fallback)];
 }
 
 /**
- * Create a claude sandbox containing the kit in `kitDir`, plus any kits it
- * depends on listed in `withKits` (sibling folder names, e.g. ["nodejs"]).
+ * Versions to test a kit with: kitArgValues(kitDir, "version").
+ * Returns [undefined] when the kit has no `version` arg (the kit is tested
+ * once, without --kit-arg).
+ */
+export function kitVersions(kitDir) {
+	return kitArgValues(kitDir, "version") ?? [undefined];
+}
+
+/**
+ * Kits added to every test sandbox.
+ * deb-cache keeps downloaded .deb packages on a host mount, so apt doesn't
+ * download them again for every sandbox the tests create. Kits that install
+ * with apt list it under `integrates`, which makes it install before them.
+ */
+export const DEFAULT_KITS = ["deb-cache"];
+
+/**
+ * Create a claude sandbox containing the kit in `kitDir`, plus DEFAULT_KITS
+ * and any kits it depends on listed in `withKits` (sibling folder names,
+ * e.g. ["nodejs"]).
  * When `version` is given, it is passed to the kit as its `version` arg.
+ * When `arg` ([name, value]) is given, it is passed to the kit as that arg.
  * Equivalent to, from the repo root:
- *   sbx create claude [--kit <dep> ...] --kit <kit> \
- *     [--kit-arg <kit>.version=<version>] --name sbxkit-test-<kit>[-<version>]
+ *   sbx create claude --kit deb-cache [--kit <dep> ...] --kit <kit> \
+ *     [--kit-arg <kit>.version=<version>] [--kit-arg <kit>.<name>=<value>] \
+ *     --name <kitSandboxName>
  * Returns the sandbox name.
  */
-export function createKitSandbox(kitDir, { withKits = [], version } = {}) {
+export function createKitSandbox(kitDir, { withKits = [], version, arg } = {}) {
 	const dir = resolve(kitDir);
 	const kit = basename(dir);
-	const name = kitSandboxName(dir, version);
-	const kitArgs = [...withKits, kit].flatMap((k) => ["--kit", k]);
+	const name = kitSandboxName(dir, version, arg);
+	const kits = [...new Set([...DEFAULT_KITS, ...withKits, kit])];
+	const kitArgs = kits.flatMap((k) => ["--kit", k]);
 	if (version !== undefined) {
 		kitArgs.push("--kit-arg", `${kit}.version=${version}`);
+	}
+	if (arg !== undefined) {
+		kitArgs.push("--kit-arg", `${kit}.${arg[0]}=${arg[1]}`);
 	}
 	kitArgs.push("--pull", `missing`);
 	const { status, output } = hostRun(
@@ -107,14 +149,16 @@ export function removeSandbox(name) {
 }
 
 /**
- * Register before/after hooks that give the calling test file a fresh sandbox
- * (or suite) a fresh sandbox with the kit in `kitDir` (plus `withKits` and
- * `version`, see createKitSandbox). Any leftover sandbox with the same name
+ * Register before/after hooks that give the calling test file (or suite) a
+ * fresh sandbox with the kit in `kitDir` (plus `withKits`, `version` and
+ * `arg`, see createKitSandbox). Any leftover sandbox with the same name
  * is removed before creating, and the sandbox is removed after the tests.
  * Returns a Sandbox; its methods can be used once the tests start.
  */
 export function useKitSandbox(kitDir, options = {}) {
-	const sandbox = new Sandbox(kitSandboxName(kitDir, options.version));
+	const sandbox = new Sandbox(
+		kitSandboxName(kitDir, options.version, options.arg),
+	);
 	before(() => {
 		removeSandbox(sandbox.name);
 		createKitSandbox(kitDir, options);
@@ -143,6 +187,39 @@ export function describeKitVersions(kitDir, options, define) {
 		}, () => {
 			const sandbox = useKitSandbox(kitDir, { ...options, version });
 			define(sandbox, version);
+		});
+	}
+}
+
+/**
+ * Parameterized tests for a non-version arg: for every value in
+ * kitArgValues(kitDir, argName), open a suite "<kit> <argName>=<value>" with
+ * its own sandbox (see useKitSandbox) where only that arg is set, and call
+ * `define(sandbox, value)` inside it to register that value's tests.
+ * `options` (optional) takes `withKits` and `version`, as for
+ * createKitSandbox, and `values` to test only some of the arg's values.
+ */
+export function describeKitArg(kitDir, argName, options, define) {
+	if (typeof options === "function") [options, define] = [{}, options];
+	const { values, ...sandboxOptions } = options;
+	const kit = basename(resolve(kitDir));
+	const allowed = kitArgValues(kitDir, argName);
+	assert.ok(allowed, `${kit}.yaml has no ${argName} arg`);
+	for (const value of values ?? allowed) {
+		assert.ok(
+			allowed.includes(value),
+			`${kit}.yaml: ${argName} does not accept ${value}`,
+		);
+		const suffix =
+			sandboxOptions.version === undefined
+				? ""
+				: ` (version ${sandboxOptions.version})`;
+		describe(`${kit} ${argName}=${value}${suffix}`, () => {
+			const sandbox = useKitSandbox(kitDir, {
+				...sandboxOptions,
+				arg: [argName, value],
+			});
+			define(sandbox, value);
 		});
 	}
 }

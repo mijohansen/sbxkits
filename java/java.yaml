@@ -4,7 +4,7 @@
 schemaVersion: "3"
 kind: mixin
 displayName: Java
-description: Install OpenJDK and the Eclipse JDT Language Server for Claude Code
+description: Install OpenJDK, the Eclipse JDT Language Server for Claude Code, and optionally the Kotlin Language Server and Maven or Gradle
 version: "${{ kit.args.version }}"
 
 args:
@@ -13,16 +13,50 @@ args:
     enum: ["21", "25"]
     description: OpenJDK major version to install
     buildArg: JAVA_VERSION
+  kotlin:
+    default: "false"
+    enum: ["false", "true"]
+    description: Also install the Kotlin Language Server and the Kotlin plugins for Claude Code
+    buildArg: KOTLIN
+  buildTool:
+    default: "none"
+    enum: ["none", "maven", "gradle", "gradle@8", "gradle@9"]
+    description: Build tool to install with apt; gradle is the latest stable major (gradle@9). gradle@8 needs version 21
+    buildArg: BUILD_TOOL
+  # Cache locations, exported to the sandbox environment. They all live under
+  # the /home/agent/.cache/java mount, so they're kept across sandbox re-creates.
+  mavenOpts:
+    default: -Dmaven.repo.local=/home/agent/.cache/java/m2/repository
+    description: MAVEN_OPTS for mvn and ./mvnw; points the Maven local repository into the cache mount
+    env: MAVEN_OPTS
+  mavenUserHome:
+    default: /home/agent/.cache/java/m2
+    description: Where ./mvnw (Maven Wrapper) keeps the Maven distributions it downloads
+    env: MAVEN_USER_HOME
+  gradleUserHome:
+    default: /home/agent/.cache/java/gradle
+    description: Gradle user home (dependency caches, ./gradlew distributions, daemon state)
+    env: GRADLE_USER_HOME
 
 provides:
   - "java@${{ kit.args.version }}"
   - "javac@${{ kit.args.version }}"
   - jdtls
 
+# Optional: with the deb-cache kit in the sandbox, it installs first, so the
+# packages this kit installs with apt are cached.
+integrates:
+  - deb-cache
+
+# Capabilities can't depend on an arg, so the Kotlin, Maven and Gradle hosts
+# are allowed whichever options are picked.
 capabilities:
+  # The kit's one cache: downloaded archives (downloads/), the Maven local
+  # repository (m2/) and the Gradle user home (gradle/).
   - type: com.docker.sandbox/host-mount@1
     config:
-      path: /home/agent/.cache/jdtls
+      path: /home/agent/.cache/java
+      mode: "0755"
 
   - type: com.docker.sandbox/network-policy@1
     config:
@@ -30,11 +64,24 @@ capabilities:
         allow:
           - "deb.debian.org"
           - "dhi.io"
+          - "download-cdn.jetbrains.com:443"
           - "download.eclipse.org:443"
+          - "download.jetbrains.com:443"
       runtime:
         allow:
           - "github.com:443"
           - "downloads.claude.ai:443"
+          # Kotlin
+          - "mcp.kotlinlang.org:443"
+          - "*.sonatype.com:443"
+          # Maven and Gradle dependencies
+          - "repo.maven.apache.org:443"
+          - "repo1.maven.org:443"
+          # Gradle wrapper distributions and plugins
+          - "services.gradle.org:443"
+          - "release-assets.githubusercontent.com:443"
+          - "plugins.gradle.org:443"
+          - "plugins-artifacts.gradle.org:443"
 
   - type: com.docker.sandbox/lifecycle@1
     config:
@@ -45,6 +92,12 @@ capabilities:
             set -eu
             apt-get update
             apt-get install -y --no-install-recommends openjdk-${{ kit.args.version }}-jdk-headless
+            # ca-certificates-java builds Java's trust store with Java itself. When it's
+            # configured before the JDK in the same apt run, the store is never created
+            # and every HTTPS connection from Java (Maven, Gradle) fails with "the
+            # trustAnchors parameter must be non-empty". Rebuild it now that Java is
+            # installed; this also picks up the sandbox proxy's CA.
+            update-ca-certificates -f
         - description: Install Eclipse JDT Language Server
           user: root
           command: |
@@ -60,9 +113,9 @@ capabilities:
               *) echo "Unexpected snapshot name in latest.txt: ${FILE}" >&2; exit 1 ;;
             esac
             URL="${BASE}/${FILE}"
-            CACHE=/home/agent/.cache/jdtls
+            CACHE=/home/agent/.cache/java/downloads/jdtls
             DOWNLOADED="${CACHE}/${FILE}"
-            install -d -o agent -g agent /home/agent/.cache "$CACHE"
+            install -d -o agent -g agent /home/agent/.cache /home/agent/.cache/java /home/agent/.cache/java/downloads "$CACHE"
             EXPECTED="$(wget -qO- "${URL}.sha256" | cut -d' ' -f1)"
             if [ ! -e "$DOWNLOADED" ] || ! echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c --status; then
               rm -f "$CACHE"/jdt-language-server-*.tar.gz
@@ -74,6 +127,64 @@ capabilities:
             tar -xzf "$DOWNLOADED" -C /opt/local/jdtls
             chmod +x /opt/local/jdtls/bin/jdtls
             ln -sf /opt/local/jdtls/bin/jdtls /usr/bin/jdtls
+        - description: Install the Kotlin Language Server (kotlin=${{ kit.args.kotlin }})
+          user: root
+          command: |
+            set -eu
+            if [ "${{ kit.args.kotlin }}" != "true" ]; then
+              echo "kotlin is not enabled; skipping the Kotlin Language Server"
+              exit 0
+            fi
+            VERSION="271.4960.0"
+            case "$(uname -m)" in
+              aarch64|arm64) SUFFIX="-aarch64" ;;
+              x86_64|amd64)  SUFFIX="" ;;
+              *) echo "Unsupported architecture: $(uname -m)" >&2; exit 1 ;;
+            esac
+            FILE="kotlin-server-${VERSION}${SUFFIX}.tar.gz"
+            URL="https://download.jetbrains.com/language-server/kotlin-server/${VERSION}/${FILE}"
+            CACHE=/home/agent/.cache/java/downloads/kotlin-lsp
+            DOWNLOADED="${CACHE}/${FILE}"
+            install -d -o agent -g agent /home/agent/.cache /home/agent/.cache/java /home/agent/.cache/java/downloads "$CACHE"
+            EXPECTED="$(wget -qO- "${URL}.sha256" | cut -d' ' -f1)"
+            if [ ! -e "$DOWNLOADED" ] || ! echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c --status; then
+              rm -f "$CACHE"/kotlin-server-*.tar.gz
+              wget -q "$URL" -O "$DOWNLOADED"
+              echo "${EXPECTED}  ${DOWNLOADED}" | sha256sum -c
+            fi
+            rm -rf /opt/local/kotlin-lsp
+            mkdir -p /opt/local/kotlin-lsp
+            tar -xzf "$DOWNLOADED" -C /opt/local/kotlin-lsp --strip-components=1
+            chmod +x /opt/local/kotlin-lsp/bin/intellij-server
+            ln -sf /opt/local/kotlin-lsp/bin/intellij-server /usr/bin/kotlin-lsp
+        - description: Install the build tool (buildTool=${{ kit.args.buildTool }})
+          user: root
+          command: |
+            set -eu
+            # maven comes from Debian; gradle-9 and gradle-8 from Docker Hardened
+            # Images. Gradle 8 runs on Java up to 24, so it can't build on Java 25.
+            case "${{ kit.args.buildTool }}" in
+              none)
+                echo "No build tool requested"
+                ;;
+              maven)
+                apt-get install -y --no-install-recommends maven
+                ;;
+              gradle | gradle@9)
+                apt-get install -y --no-install-recommends gradle-9
+                ;;
+              gradle@8)
+                if [ "${{ kit.args.version }}" -gt 24 ]; then
+                  echo "Gradle 8 doesn't run on Java ${{ kit.args.version }}; use version=21 or buildTool=gradle@9" >&2
+                  exit 1
+                fi
+                apt-get install -y --no-install-recommends gradle-8
+                ;;
+              *)
+                echo "Unsupported build tool: ${{ kit.args.buildTool }}" >&2
+                exit 1
+                ;;
+            esac
 
       startup:
         - description: Install Claude Code plugins
@@ -86,3 +197,8 @@ capabilities:
             fi
             claude plugin marketplace update claude-plugins-official || true
             claude plugin install jdtls-lsp@claude-plugins-official
+            if [ "${{ kit.args.kotlin }}" = "true" ]; then
+              claude plugin install kotlin-lsp@claude-plugins-official
+              claude plugin marketplace add Kotlin/kotlin-agent-skills
+              claude plugin install kotlin-agent-skills@Kotlin
+            fi
